@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PadhaiPlan — logic tests</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 16px; line-height: 1.5; background: #0f1424; color: #e8ecf7; }
+    h1 { font-size: 1.3rem; }
+    .summary { padding: 12px 16px; border-radius: 12px; margin: 14px 0; font-weight: 700; }
+    .pass { background: #0f3d2e; color: #6ee7b7; }
+    .fail { background: #4a1220; color: #fda4af; }
+    li { margin: 4px 0; }
+    .ok { color: #6ee7b7; }
+    .bad { color: #fda4af; }
+    code { background: #1c2540; padding: 1px 5px; border-radius: 5px; }
+    a { color: #a5b4fc; }
+  </style>
+</head>
+<body>
+  <h1>PadhaiPlan — core logic tests (browser)</h1>
+  <p>This page checks <code>js/core.js</code>: sorting, plan generation, stats, labels and import/export. The same checks run in Node with <code>node --test tests/core.test.js</code>.</p>
+  <div id="summary" class="summary">Running…</div>
+  <ul id="results"></ul>
+  <p><a href="../index.html">← Back to PadhaiPlan</a></p>
+
+  <script src="../js/core.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var Core = window.PadhaiCore;
+      var NOW = new Date(2026, 11, 24, 10, 0, 0);
+      var results = [];
+
+      function task(o) {
+        return Object.assign({ id: Core.uid('t'), title: 'Task', subject: 'Maths', dueDate: '2026-12-24', estMinutes: 30, priority: 'medium', done: false, doneAt: null, createdAt: '2026-12-20T10:00:00.000Z' }, o);
+      }
+      function iso(y, m, d, h, min) { return new Date(y, m - 1, d, h || 0, min || 0, 0).toISOString(); }
+      function eq(actual, expected) { return JSON.stringify(actual) === JSON.stringify(expected); }
+      function check(name, fn) {
+        try {
+          var msg = fn();
+          results.push({ name: name, ok: msg === true, detail: msg === true ? '' : String(msg) });
+        } catch (err) {
+          results.push({ name: name, ok: false, detail: err && err.message ? err.message : String(err) });
+        }
+      }
+      function ok(cond, msg) { if (!cond) throw new Error(msg || 'Expected true'); return true; }
+
+      check('date helpers', function () {
+        ok(Core.daysUntil('2026-12-24', NOW) === 0);
+        ok(Core.daysUntil('2026-12-27', NOW) === 3);
+        ok(Core.daysUntil('2026-12-22', NOW) === -2);
+        ok(Core.toISODate(Core.startOfWeek(NOW)) === '2026-12-21');
+        ok(Core.isISODate('2026-02-30') === false);
+        return true;
+      });
+
+      check('sortByDueDate: due date, priority, no date last, done last', function () {
+        var list = [
+          task({ id: 'later', dueDate: '2026-12-30', priority: 'high' }),
+          task({ id: 'nodate', dueDate: '', priority: 'high' }),
+          task({ id: 'today-low', dueDate: '2026-12-24', priority: 'low' }),
+          task({ id: 'overdue', dueDate: '2026-12-22', priority: 'low' }),
+          task({ id: 'done', done: true, doneAt: iso(2026, 12, 23, 9), dueDate: '2026-12-21' }),
+          task({ id: 'today-high', dueDate: '2026-12-24', priority: 'high' })
+        ];
+        return eq(Core.sortByDueDate(list, NOW).map(function (t) { return t.id; }), ['overdue', 'today-high', 'today-low', 'later', 'nodate', 'done']);
+      });
+
+      check('urgency: overdue > today > tomorrow, exam gives a boost', function () {
+        ok(Core.urgencyScore(task({ dueDate: '2026-12-22' }), [], NOW) > Core.urgencyScore(task({ dueDate: '2026-12-24' }), [], NOW));
+        ok(Core.urgencyScore(task({ dueDate: '2026-12-24' }), [], NOW) > Core.urgencyScore(task({ dueDate: '2026-12-25' }), [], NOW));
+        var exams = [{ id: 'e', name: 'Test', subject: 'Maths', date: '2026-12-25' }];
+        ok(Core.urgencyScore(task({ dueDate: '2026-12-30' }), exams, NOW) > Core.urgencyScore(task({ dueDate: '2026-12-30' }), [], NOW));
+        return true;
+      });
+
+      check('plan: picks urgent tasks and fits the budget', function () {
+        var tasks = [
+          task({ id: 'low', dueDate: '2027-01-10', estMinutes: 30, priority: 'low' }),
+          task({ id: 'overdue', dueDate: '2026-12-22', estMinutes: 45 }),
+          task({ id: 'today', dueDate: '2026-12-24', estMinutes: 30, priority: 'high' }),
+          task({ id: 'big', dueDate: '2026-12-25', estMinutes: 120, priority: 'high' }),
+          task({ id: 'done', done: true, doneAt: iso(2026, 12, 24, 8) })
+        ];
+        var plan = Core.generateDailyPlan(tasks, [], { now: NOW, availableMinutes: 90 });
+        var ids = plan.items.map(function (i) { return i.task.id; });
+        if (!eq(ids, ['overdue', 'today'])) return 'got ' + JSON.stringify(ids);
+        if (plan.totalMinutes !== 75 || plan.remainingMinutes !== 15) return 'minutes mismatch ' + JSON.stringify(plan);
+        return true;
+      });
+
+      check('plan: top task still picked when it is longer than the budget', function () {
+        var plan = Core.generateDailyPlan([
+          task({ id: 'big', dueDate: '2026-12-24', estMinutes: 90, priority: 'high' }),
+          task({ id: 'small', dueDate: '2026-12-30', estMinutes: 10, priority: 'low' })
+        ], [], { now: NOW, availableMinutes: 30 });
+        return eq(plan.items.map(function (i) { return i.task.id; }), ['big']);
+      });
+
+      check('plan: empty with no budget or no open tasks', function () {
+        ok(Core.generateDailyPlan([task({})], [], { now: NOW, availableMinutes: 0 }).items.length === 0);
+        ok(Core.generateDailyPlan([], [], { now: NOW, availableMinutes: 60 }).items.length === 0);
+        return true;
+      });
+
+      check('stats: week totals, streak and last 7 days', function () {
+        var tasks = [
+          task({ id: 'old', done: true, doneAt: iso(2026, 12, 20, 20), estMinutes: 50, subject: 'Physics' }),
+          task({ id: 'mon', done: true, doneAt: iso(2026, 12, 21, 9), estMinutes: 30, subject: 'Maths' }),
+          task({ id: 'wed', done: true, doneAt: iso(2026, 12, 23, 17), estMinutes: 40, subject: 'Maths' }),
+          task({ id: 'today', done: true, doneAt: iso(2026, 12, 24, 8), estMinutes: 20, subject: 'Science' }),
+          task({ id: 'open', done: false, estMinutes: 60 })
+        ];
+        var s = Core.computeStats(tasks, NOW);
+        if (s.doneThisWeek !== 3) return 'doneThisWeek=' + s.doneThisWeek;
+        if (s.minutesThisWeek !== 90) return 'minutesThisWeek=' + s.minutesThisWeek;
+        if (s.streak !== 2) return 'streak=' + s.streak;
+        if (s.last7.length !== 7 || s.last7[6].minutes !== 20) return 'last7 mismatch';
+        if (!eq(s.bySubject, [{ subject: 'Maths', minutes: 70 }, { subject: 'Science', minutes: 20 }])) return 'bySubject mismatch';
+        var noToday = Core.computeStats([task({ done: true, doneAt: iso(2026, 12, 23, 9) })], NOW);
+        if (noToday.streak !== 1) return 'streak without today=' + noToday.streak;
+        return true;
+      });
+
+      check('labels in English and Hinglish', function () {
+        ok(Core.formatDue('2026-12-24', NOW, 'en') === 'Due today');
+        ok(Core.formatDue('2026-12-22', NOW, 'en') === 'Overdue by 2 days');
+        ok(Core.formatDue('2026-12-27', NOW, 'hi') === '3 din me due');
+        ok(Core.formatCountdown('2026-12-24', NOW, 'hi') === 'Aaj hai!');
+        ok(Core.formatCountdown('2026-12-30', NOW, 'en') === '6 days left');
+        return true;
+      });
+
+      check('export / import round-trip and cleanup', function () {
+        var state = {
+          version: 1,
+          tasks: [task({ id: 't1', title: 'Algebra', estMinutes: 45 })],
+          exams: [{ id: 'e1', name: 'Unit Test', subject: 'Maths', date: '2026-12-28', createdAt: '2026-12-20T10:00:00.000Z' }],
+          settings: { dailyGoal: 90, lang: 'hi', theme: 'light' }
+        };
+        var parsed = Core.parseImport(Core.serializeState(state));
+        if (!parsed.ok) return parsed.error;
+        if (!eq(parsed.state, state)) return 'round-trip changed data';
+        ok(Core.parseImport('not json').ok === false);
+        ok(Core.parseImport('{"tasks":[]}').ok === false);
+        var messy = Core.normalizeState({ tasks: [{ title: ' A  b ', estMinutes: 9999, priority: 'urgent', dueDate: 'bad' }, { title: '' }], exams: [{ name: 'X' }], settings: { dailyGoal: 1 } });
+        if (!messy.ok || messy.state.tasks.length !== 1) return 'cleanup failed';
+        if (messy.state.tasks[0].title !== 'A b' || messy.state.tasks[0].estMinutes !== 600) return 'field cleanup failed';
+        if (messy.state.settings.dailyGoal !== 15 || messy.state.settings.lang !== 'en') return 'settings cleanup failed';
+        return true;
+      });
+
+      check('sample data works on day one', function () {
+        var sample = Core.createSampleData(NOW);
+        var plan = Core.generateDailyPlan(sample.tasks, sample.exams, { now: NOW, availableMinutes: 120 });
+        var stats = Core.computeStats(sample.tasks, NOW);
+        ok(plan.items.length >= 1, 'plan is empty');
+        ok(plan.totalMinutes <= 120, 'plan over budget');
+        ok(stats.streak >= 1, 'no streak');
+        ok(stats.minutesThisWeek > 0, 'no weekly minutes');
+        return true;
+      });
+
+      var passed = results.filter(function (r) { return r.ok; }).length;
+      var failed = results.length - passed;
+      var summary = document.getElementById('summary');
+      summary.className = 'summary ' + (failed ? 'fail' : 'pass');
+      summary.textContent = failed ? failed + ' failed, ' + passed + ' passed' : 'All ' + passed + ' checks passed';
+      document.getElementById('results').innerHTML = results.map(function (r) {
+        return '<li class="' + (r.ok ? 'ok' : 'bad') + '">' + (r.ok ? '✓ ' : '✗ ') + r.name + (r.detail ? ' — ' + r.detail : '') + '</li>';
+      }).join('');
+    })();
+  </script>
+</body>
+</html>
