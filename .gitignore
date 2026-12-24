@@ -1,0 +1,12 @@
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Node (tests need no install, but just in case)
+node_modules/
+npm-debug.log*
+
+# Editor folders
+.vscode/
+.idea/
+*.swp
