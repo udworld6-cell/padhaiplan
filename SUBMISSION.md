@@ -1,6 +1,6 @@
 # SUBMISSION.md — Devpost submission text
 
-Ready-to-paste text for the Devpost form. The repository and live demo links are final. Only the **demo video link** is still empty — add it after you upload the video.
+Ready-to-paste text for the Devpost form. The repository and live demo links are final. The demo video link is included (unlisted on YouTube).
 
 **Short AI disclosure line (for any form field that asks):** Built with help from an AI coding agent (Freebuff), as Cosmo Hacks allows when disclosed. I reviewed the code and tested every feature myself. No AI runs inside the app.
 
@@ -14,7 +14,7 @@ Ready-to-paste text for the Devpost form. The repository and live demo links are
 
 - Public GitHub repository: **https://github.com/udworld6-cell/padhaiplan**
 - Live demo (GitHub Pages): **https://udworld6-cell.github.io/padhaiplan/**
-- Demo video (2–3 min): **<paste YouTube link or Devpost video link>**
+- Demo video (2–3 min): **https://youtu.be/s-joiA207Rg**
 - Division: **High School**
 - Built during the hackathon window: **19 December 2026 – 24 December 2026**
 
@@ -86,7 +86,7 @@ PadhaiPlan is plain static web code with **no build step and no runtime dependen
 ## AI disclosure
 
 - **Tool used:** Freebuff AI coding agent.
-- **How it was used:** Built with help from an AI coding agent (Freebuff), as Cosmo Hacks allows when disclosed. Freebuff wrote the first version of the code, tests, icons and documentation from my idea and feature list. I reviewed the code, tested every feature in the browser and on a phone, ran the tests, and asked for fixes (for example, the overdue-vs-today scoring change and the "most urgent task always first" plan rule).
+- **How it was used:** Freebuff wrote the first version of the code, tests, icons and documentation from my idea and feature list. I reviewed the code, tested every feature in the browser and on a phone, ran the tests, and asked for fixes (for example, the overdue-vs-today scoring change and the "most urgent task always first" plan rule).
 - **AI in the product:** none. PadhaiPlan has no AI feature. No paid API or external service is used at runtime.
 - **Original work:** the project was created during the Cosmo Hacks 2026 build window starting 19 December 2026. No earlier project was reused.
 - **Understanding:** I can explain the urgency score, plan generation, stats, import/export and service worker in my own words, and I did so in the demo video.
@@ -106,8 +106,8 @@ If workshop takeaways are required for bonus points, add them here, for example:
 
 - [x] Repo is **public**, link works, code is at the root.
 - [x] Live GitHub Pages link works and **Try sample data** works.
-- [ ] Video is 2–3 minutes and starts with "Hi, I am Udipta Patgiri, High School division".
-- [ ] Video link is added above (public or unlisted).
+- [x] Video is 2–3 minutes and starts with "Hi, I am Udipta Patgiri, High School division".
+- [x] Video link is added above (public or unlisted).
 - [ ] Optional: README screenshots added to `screenshots/`.
 - [ ] Division selected: **High School**.
 - [ ] Team: only **Udipta Patgiri**.

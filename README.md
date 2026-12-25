@@ -5,6 +5,7 @@
 Built for **Cosmo Hacks 2026** by **Udipta Patgiri** (solo participant, High School division, India).
 
 - **Live app:** https://udworld6-cell.github.io/padhaiplan/
+- **Demo video:** https://youtu.be/s-joiA207Rg
 - **Source code:** https://github.com/udworld6-cell/padhaiplan
 
 > A plain web app — no build step, no server, no login, no paid API. It installs as a PWA and works with no internet.
